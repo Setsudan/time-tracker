@@ -1,0 +1,29 @@
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { AppShell } from '@/components/app-shell'
+import { LeavesDashboard } from '@/components/leaves/leaves-dashboard'
+
+export default async function AbsencesPage() {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    redirect('/')
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single()
+
+  return (
+    <AppShell displayName={profile?.display_name} theme={profile?.theme} background={profile?.background}>
+      <h1 className="mb-8 text-3xl font-bold text-foreground">Absences</h1>
+      <LeavesDashboard userId={user.id} />
+    </AppShell>
+  )
+}

@@ -1,0 +1,224 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { FieldGroup, Field, FieldLabel } from '@/components/ui/field'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Clock, AlertCircle } from 'lucide-react'
+
+export function AuthForm() {
+  const router = useRouter()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [hourlyWage, setHourlyWage] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsLoading(true)
+    setError(null)
+
+    const supabase = createClient()
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+
+    if (error) {
+      setError(error.message)
+      setIsLoading(false)
+    } else {
+      router.refresh()
+    }
+  }
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsLoading(true)
+    setError(null)
+
+    const supabase = createClient()
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ||
+          `${window.location.origin}/`,
+        data: {
+          display_name: displayName || email.split('@')[0],
+        },
+      },
+    })
+
+    if (error) {
+      setError(error.message)
+      setIsLoading(false)
+    } else if (data.user && !data.session) {
+      setMessage('Verifiez votre email pour confirmer votre inscription.')
+      setIsLoading(false)
+    } else {
+      // Update profile with hourly wage if provided
+      if (data.user && hourlyWage) {
+        await supabase
+          .from('profiles')
+          .update({ hourly_wage: parseFloat(hourlyWage) })
+          .eq('id', data.user.id)
+      }
+      router.refresh()
+    }
+  }
+
+  return (
+    <Card className="w-full max-w-md border-border bg-card">
+      <CardHeader className="text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+          <Clock className="h-6 w-6 text-primary" />
+        </div>
+        <CardTitle className="text-2xl text-foreground">Cagnotte</CardTitle>
+        <CardDescription className="text-muted-foreground">
+          Suivi des heures de travail et calcul des heures supplementaires
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {message ? (
+          <div className="rounded-lg bg-success/10 p-4 text-center text-success">
+            {message}
+          </div>
+        ) : (
+          <Tabs defaultValue="signin" className="w-full">
+            <TabsList className="grid w-full grid-cols-2 bg-secondary">
+              <TabsTrigger value="signin" className="data-[state=active]:bg-card">
+                Connexion
+              </TabsTrigger>
+              <TabsTrigger value="signup" className="data-[state=active]:bg-card">
+                Inscription
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="signin" className="mt-4">
+              <form onSubmit={handleSignIn}>
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="signin-email">Email</FieldLabel>
+                    <Input
+                      id="signin-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="votre@email.com"
+                      required
+                      className="bg-input text-foreground"
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="signin-password">Mot de passe</FieldLabel>
+                    <Input
+                      id="signin-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="********"
+                      required
+                      className="bg-input text-foreground"
+                    />
+                  </Field>
+
+                  {error && (
+                    <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      {error}
+                    </div>
+                  )}
+
+                  <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading ? 'Connexion...' : 'Se connecter'}
+                  </Button>
+                </FieldGroup>
+              </form>
+            </TabsContent>
+
+            <TabsContent value="signup" className="mt-4">
+              <form onSubmit={handleSignUp}>
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="signup-name">Nom</FieldLabel>
+                    <Input
+                      id="signup-name"
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="Votre nom"
+                      className="bg-input text-foreground"
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="signup-email">Email</FieldLabel>
+                    <Input
+                      id="signup-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="votre@email.com"
+                      required
+                      className="bg-input text-foreground"
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="signup-password">Mot de passe</FieldLabel>
+                    <Input
+                      id="signup-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Min. 6 caracteres"
+                      minLength={6}
+                      required
+                      className="bg-input text-foreground"
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="signup-wage">
+                      Salaire horaire brut (optionnel)
+                    </FieldLabel>
+                    <Input
+                      id="signup-wage"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={hourlyWage}
+                      onChange={(e) => setHourlyWage(e.target.value)}
+                      placeholder="15.00"
+                      className="bg-input text-foreground"
+                    />
+                  </Field>
+
+                  {error && (
+                    <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      {error}
+                    </div>
+                  )}
+
+                  <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading ? 'Inscription...' : "S'inscrire"}
+                  </Button>
+                </FieldGroup>
+              </form>
+            </TabsContent>
+          </Tabs>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
