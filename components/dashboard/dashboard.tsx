@@ -18,6 +18,7 @@ import {
   calculateWeeklyOvertime,
 } from '@/lib/timeLogic'
 import { Leave, getExpectedWeeklyHours } from '@/lib/holidays'
+import { useLocale } from '@/lib/locale-context'
 
 interface Profile {
   id: string
@@ -58,6 +59,7 @@ const leavesFetcher = async (url: string) => {
 export function Dashboard({ initialProfile, userId }: DashboardProps) {
   const [currentWeek, setCurrentWeek] = useState(new Date())
   const [editingShift, setEditingShift] = useState<Shift | null>(null)
+  const { t } = useLocale()
 
   const { data: allShifts, error, mutate, isLoading } = useSWR(
     `/api/shifts?userId=${userId}`,
@@ -160,7 +162,7 @@ export function Dashboard({ initialProfile, userId }: DashboardProps) {
     return (
       <Card className="border-destructive bg-destructive/10">
         <CardContent className="py-6 text-center text-destructive">
-          Erreur lors du chargement des donnees. Veuillez rafraichir la page.
+          {t.dashboardError}
         </CardContent>
       </Card>
     )
@@ -170,9 +172,9 @@ export function Dashboard({ initialProfile, userId }: DashboardProps) {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Tableau de bord</h1>
+          <h1 className="text-2xl font-bold text-foreground">{t.dashboardTitle}</h1>
           <p className="text-muted-foreground">
-            Bienvenue, {initialProfile?.display_name || 'Utilisateur'}
+            {t.dashboardWelcome} {initialProfile?.display_name || t.user}
           </p>
         </div>
         <WeekSelector currentWeek={currentWeek} onWeekChange={setCurrentWeek} />

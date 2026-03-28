@@ -1,7 +1,8 @@
 'use client'
 
 import { format } from 'date-fns'
-import { fr } from 'date-fns/locale'
+import { useLocale } from '@/lib/locale-context'
+import { getDateFnsLocale } from '@/lib/date-fns-locale'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
 import { getWeekStart, getWeekEnd } from '@/lib/timeLogic'
@@ -12,6 +13,8 @@ interface WeekSelectorProps {
 }
 
 export function WeekSelector({ currentWeek, onWeekChange }: WeekSelectorProps) {
+  const { t, locale } = useLocale()
+  const dfLocale = getDateFnsLocale(locale)
   const weekStart = getWeekStart(currentWeek)
   const weekEnd = getWeekEnd(currentWeek)
 
@@ -61,7 +64,7 @@ export function WeekSelector({ currentWeek, onWeekChange }: WeekSelectorProps) {
       <div className="flex items-center gap-2">
         <Calendar className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium text-foreground">
-          {format(weekStart, 'd MMM', { locale: fr })} - {format(weekEnd, 'd MMM yyyy', { locale: fr })}
+          {format(weekStart, 'd MMM', { locale: dfLocale })} - {format(weekEnd, 'd MMM yyyy', { locale: dfLocale })}
         </span>
       </div>
 
@@ -72,7 +75,7 @@ export function WeekSelector({ currentWeek, onWeekChange }: WeekSelectorProps) {
           onClick={goToCurrentWeek}
           className="text-primary hover:text-primary/80"
         >
-          {"Aujourd'hui"}
+          {t.today}
         </Button>
       )}
     </div>

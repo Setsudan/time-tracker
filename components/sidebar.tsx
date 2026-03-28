@@ -7,13 +7,7 @@ import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
-
-const navItems = [
-  { href: '/', label: 'Accueil', icon: Clock, description: 'Pointage du jour' },
-  { href: '/absences', label: 'Absences', icon: CalendarOff, description: 'Conges et feries' },
-  { href: '/recap', label: 'Recapitulatif', icon: BarChart3, description: 'Historique et export' },
-  { href: '/settings', label: 'Configuration', icon: Settings, description: 'Parametres' },
-]
+import { useLocale } from '@/lib/locale-context'
 
 interface SidebarProps {
   displayName?: string | null
@@ -23,8 +17,16 @@ export function Sidebar({ displayName }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const supabase = createClient()
+  const { t, locale, setLocale } = useLocale()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+
+  const navItems = [
+    { href: '/', label: t.navHome, icon: Clock, description: t.navHomeDesc },
+    { href: '/absences', label: t.navAbsences, icon: CalendarOff, description: t.navAbsencesDesc },
+    { href: '/recap', label: t.navRecap, icon: BarChart3, description: t.navRecapDesc },
+    { href: '/settings', label: t.navSettings, icon: Settings, description: t.navSettingsDesc },
+  ]
 
   // Persist collapsed state
   useEffect(() => {
@@ -36,7 +38,6 @@ export function Sidebar({ displayName }: SidebarProps) {
     const newValue = !collapsed
     setCollapsed(newValue)
     localStorage.setItem('sidebar-collapsed', newValue.toString())
-    // Dispatch custom event for AppShell to listen
     window.dispatchEvent(new CustomEvent('sidebar-collapse', { detail: newValue }))
   }
 
@@ -52,7 +53,7 @@ export function Sidebar({ displayName }: SidebarProps) {
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary shadow-md">
           <Clock className="h-5 w-5 text-primary-foreground" />
         </div>
-        {!isCollapsed && <span className="text-lg font-semibold text-foreground">Cagnotte</span>}
+        {!isCollapsed && <span className="text-lg font-semibold text-foreground">{t.appName}</span>}
       </div>
 
       {/* Navigation */}
@@ -89,13 +90,42 @@ export function Sidebar({ displayName }: SidebarProps) {
         })}
       </nav>
 
-      {/* User section - clickable to go to profile */}
+      {/* User section */}
       <div className={`border-t border-border ${isCollapsed ? 'p-2' : 'p-3'}`}>
+        {/* Language toggle */}
+        {!isCollapsed && (
+          <div className="mb-2 flex items-center justify-between rounded-2xl px-4 py-2">
+            <span className="text-xs text-muted-foreground">{t.languageLabel}</span>
+            <div className="flex rounded-lg border border-border overflow-hidden">
+              <button
+                onClick={() => setLocale('fr')}
+                className={`px-2 py-1 text-xs font-medium transition-colors ${
+                  locale === 'fr'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+                }`}
+              >
+                FR
+              </button>
+              <button
+                onClick={() => setLocale('en')}
+                className={`px-2 py-1 text-xs font-medium transition-colors border-l border-border ${
+                  locale === 'en'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+        )}
+
         <Link
           href="/profile"
           prefetch={true}
           onClick={() => setMobileOpen(false)}
-          title={isCollapsed ? (displayName || 'Mon profil') : undefined}
+          title={isCollapsed ? (displayName || t.navProfile) : undefined}
           className={`mb-3 flex items-center rounded-2xl bg-accent/50 transition-all duration-200 hover:bg-accent hover:shadow-md ${
             isCollapsed ? 'justify-center p-3' : 'gap-3 px-4 py-3'
           } ${pathname === '/profile' ? 'ring-2 ring-primary shadow-md' : ''}`}
@@ -106,9 +136,9 @@ export function Sidebar({ displayName }: SidebarProps) {
           {!isCollapsed && (
             <div className="flex-1 truncate">
               <p className="truncate text-sm font-medium text-foreground">
-                {displayName || 'Utilisateur'}
+                {displayName || t.user}
               </p>
-              <p className="text-xs text-muted-foreground">Mon profil</p>
+              <p className="text-xs text-muted-foreground">{t.navProfile}</p>
             </div>
           )}
         </Link>
@@ -116,11 +146,11 @@ export function Sidebar({ displayName }: SidebarProps) {
           variant="ghost"
           size="sm"
           onClick={handleSignOut}
-          title={isCollapsed ? 'Deconnexion' : undefined}
+          title={isCollapsed ? t.signOut : undefined}
           className={`text-muted-foreground hover:text-destructive ${isCollapsed ? 'w-full justify-center p-2' : 'w-full justify-start'}`}
         >
           <LogOut className={isCollapsed ? 'h-4 w-4' : 'mr-2 h-4 w-4'} />
-          {!isCollapsed && 'Deconnexion'}
+          {!isCollapsed && t.signOut}
         </Button>
       </div>
     </div>
@@ -131,7 +161,6 @@ export function Sidebar({ displayName }: SidebarProps) {
       {/* Desktop sidebar */}
       <aside className={`fixed inset-y-0 left-0 z-40 hidden border-r border-border bg-card transition-all duration-200 lg:flex lg:flex-col ${collapsed ? 'w-16' : 'w-64'}`}>
         <SidebarContent isCollapsed={collapsed} />
-        {/* Collapse toggle button */}
         <button
           onClick={toggleCollapsed}
           className="absolute -right-3 top-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:bg-accent hover:text-foreground"
@@ -146,7 +175,7 @@ export function Sidebar({ displayName }: SidebarProps) {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary shadow-md">
             <Clock className="h-4 w-4 text-primary-foreground" />
           </div>
-          <span className="font-semibold text-foreground">Cagnotte</span>
+          <span className="font-semibold text-foreground">{t.appName}</span>
         </div>
         <Button
           variant="ghost"

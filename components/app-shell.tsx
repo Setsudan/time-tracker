@@ -49,11 +49,9 @@ export function AppShell({ children, displayName, theme, background }: AppShellP
 
   return (
     <ThemeProvider initialTheme={validTheme} initialBackground={validBackground}>
-      <div className="min-h-screen">
+      <div className="min-h-screen bg-transparent">
         <Sidebar displayName={displayName} />
-        {/* Main content area */}
         <main className={`transition-all duration-200 ${sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-64'}`}>
-          {/* Spacer for mobile header */}
           <div className="h-14 lg:hidden" />
           <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             {children}

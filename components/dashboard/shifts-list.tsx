@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { fr } from 'date-fns/locale'
+import { useLocale } from '@/lib/locale-context'
+import { getDateFnsLocale } from '@/lib/date-fns-locale'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +26,8 @@ interface ShiftsListProps {
 }
 
 export function ShiftsList({ shifts, onDelete, onEdit, warningShiftIds = [] }: ShiftsListProps) {
+  const { t, locale } = useLocale()
+  const dfLocale = getDateFnsLocale(locale)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const handleDelete = async (id: string) => {
@@ -43,12 +46,12 @@ export function ShiftsList({ shifts, onDelete, onEdit, warningShiftIds = [] }: S
   return (
     <Card className="border-border bg-card">
       <CardHeader className="p-4 sm:p-6">
-        <CardTitle className="text-foreground text-base sm:text-lg">Shifts de la semaine</CardTitle>
+        <CardTitle className="text-foreground text-base sm:text-lg">{t.shiftsWeek}</CardTitle>
       </CardHeader>
       <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
         {shifts.length === 0 ? (
           <div className="py-8 text-center text-muted-foreground">
-            Aucun shift enregistre cette semaine
+            {t.noShifts}
           </div>
         ) : (
           <>
@@ -70,11 +73,11 @@ export function ShiftsList({ shifts, onDelete, onEdit, warningShiftIds = [] }: S
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium text-foreground text-sm">
-                            {format(startDate, 'EEE d MMM', { locale: fr })}
+                            {format(startDate, 'EEE d MMM', { locale: dfLocale })}
                           </span>
                           {running && (
                             <Badge className="bg-primary text-primary-foreground text-[10px]">
-                              En cours
+                              {t.timerRunning}
                             </Badge>
                           )}
                           {calc.exceedsMaxHours && (
@@ -93,7 +96,7 @@ export function ShiftsList({ shifts, onDelete, onEdit, warningShiftIds = [] }: S
                         </div>
                         {shift.break_minutes > 0 && (
                           <p className="mt-1 text-xs text-muted-foreground">
-                            Pause: {shift.break_minutes}min
+                            {t.shiftBreakWithMinutes(shift.break_minutes)}
                           </p>
                         )}
                         {shift.notes && (
@@ -134,13 +137,13 @@ export function ShiftsList({ shifts, onDelete, onEdit, warningShiftIds = [] }: S
               <Table>
                 <TableHeader>
                   <TableRow className="border-border hover:bg-transparent">
-                    <TableHead className="text-muted-foreground">Date</TableHead>
-                    <TableHead className="text-muted-foreground">Debut</TableHead>
-                    <TableHead className="text-muted-foreground">Fin</TableHead>
-                    <TableHead className="text-muted-foreground">Pause</TableHead>
-                    <TableHead className="text-muted-foreground">Duree</TableHead>
-                    <TableHead className="text-muted-foreground">Notes</TableHead>
-                    <TableHead className="text-right text-muted-foreground">Actions</TableHead>
+                    <TableHead className="text-muted-foreground">{t.date}</TableHead>
+                    <TableHead className="text-muted-foreground">{t.start}</TableHead>
+                    <TableHead className="text-muted-foreground">{t.end}</TableHead>
+                    <TableHead className="text-muted-foreground">{t.exportPdfColBreak}</TableHead>
+                    <TableHead className="text-muted-foreground">{t.shiftDurationCol}</TableHead>
+                    <TableHead className="text-muted-foreground">{t.notes}</TableHead>
+                    <TableHead className="text-right text-muted-foreground">{t.actions}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -158,10 +161,10 @@ export function ShiftsList({ shifts, onDelete, onEdit, warningShiftIds = [] }: S
                       >
                         <TableCell className="font-medium text-foreground">
                           <div className="flex items-center gap-2">
-                            {format(startDate, 'EEEE d MMM', { locale: fr })}
+                            {format(startDate, 'EEEE d MMM', { locale: dfLocale })}
                             {running && (
                               <Badge className="bg-primary text-primary-foreground text-xs">
-                                En cours
+                                {t.timerRunning}
                               </Badge>
                             )}
                           </div>
@@ -190,7 +193,7 @@ export function ShiftsList({ shifts, onDelete, onEdit, warningShiftIds = [] }: S
                           </div>
                         </TableCell>
                         <TableCell className="max-w-32 truncate text-muted-foreground">
-                          {shift.notes || '-'}
+                          {shift.notes || t.noNotes}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">

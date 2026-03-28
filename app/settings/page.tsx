@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { AppShell } from '@/components/app-shell'
 import { SettingsForm } from '@/components/settings/settings-form'
+import { LocalizedPageTitle } from '@/components/localized-page-title'
 
 export default async function SettingsPage() {
   const supabase = await createClient()
@@ -22,7 +23,7 @@ export default async function SettingsPage() {
 
   return (
     <AppShell displayName={profile?.display_name} theme={profile?.theme} background={profile?.background}>
-      <h1 className="mb-8 text-3xl font-bold text-foreground">Configuration</h1>
+      <LocalizedPageTitle titleKey="settingsTitle" />
       <SettingsForm profile={profile} userId={user.id} />
     </AppShell>
   )

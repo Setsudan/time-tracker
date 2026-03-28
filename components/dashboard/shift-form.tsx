@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { FieldGroup, Field, FieldLabel } from '@/components/ui/field'
 import { Plus, Save, X } from 'lucide-react'
 import { Shift } from '@/lib/timeLogic'
+import { useLocale } from '@/lib/locale-context'
 
 interface ShiftFormProps {
   onSubmit: (data: {
@@ -29,6 +30,7 @@ export function ShiftForm({ onSubmit, editingShift, onCancelEdit, defaultBreakMi
   const [endTime, setEndTime] = useState('17:00')
   const [breakMinutes, setBreakMinutes] = useState('60')
   const [notes, setNotes] = useState('')
+  const { t } = useLocale()
   
   // Use ref to avoid re-triggering useEffect when defaultBreakMinutes changes
   const defaultBreakRef = useRef(defaultBreakMinutes)
@@ -103,14 +105,9 @@ export function ShiftForm({ onSubmit, editingShift, onCancelEdit, defaultBreakMi
     <Card className="border-border bg-card">
       <CardHeader>
         <CardTitle className="flex items-center justify-between text-foreground">
-          <span>{editingShift ? 'Modifier le shift' : 'Ajouter un shift'}</span>
+          <span>{editingShift ? t.shiftEdit : t.shiftAdd}</span>
           {editingShift && onCancelEdit && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onCancelEdit}
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
-            >
+            <Button variant="ghost" size="icon" onClick={onCancelEdit} className="h-8 w-8 text-muted-foreground hover:text-foreground">
               <X className="h-4 w-4" />
             </Button>
           )}
@@ -120,82 +117,32 @@ export function ShiftForm({ onSubmit, editingShift, onCancelEdit, defaultBreakMi
         <form onSubmit={handleSubmit}>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="date">Date</FieldLabel>
-              <Input
-                id="date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-                className="bg-input text-foreground"
-              />
+              <FieldLabel htmlFor="date">{t.date}</FieldLabel>
+              <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="bg-input text-foreground" />
             </Field>
-
             <div className="grid grid-cols-2 gap-4">
               <Field>
-                <FieldLabel htmlFor="startTime">Debut</FieldLabel>
-                <Input
-                  id="startTime"
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  required
-                  className="bg-input text-foreground"
-                />
+                <FieldLabel htmlFor="startTime">{t.start}</FieldLabel>
+                <Input id="startTime" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required className="bg-input text-foreground" />
               </Field>
-
               <Field>
-                <FieldLabel htmlFor="endTime">Fin</FieldLabel>
-                <Input
-                  id="endTime"
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  required
-                  className="bg-input text-foreground"
-                />
+                <FieldLabel htmlFor="endTime">{t.end}</FieldLabel>
+                <Input id="endTime" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required className="bg-input text-foreground" />
               </Field>
             </div>
-
             <Field>
-              <FieldLabel htmlFor="breakMinutes">Pause (minutes)</FieldLabel>
-              <Input
-                id="breakMinutes"
-                type="number"
-                min="0"
-                max="480"
-                value={breakMinutes}
-                onChange={(e) => setBreakMinutes(e.target.value)}
-                placeholder="60"
-                className="bg-input text-foreground"
-              />
+              <FieldLabel htmlFor="breakMinutes">{t.breakMin}</FieldLabel>
+              <Input id="breakMinutes" type="number" min="0" max="480" value={breakMinutes} onChange={(e) => setBreakMinutes(e.target.value)} placeholder="60" className="bg-input text-foreground" />
             </Field>
-
             <Field>
-              <FieldLabel htmlFor="notes">Notes (optionnel)</FieldLabel>
-              <Textarea
-                id="notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Ajouter des notes..."
-                rows={2}
-                className="resize-none bg-input text-foreground"
-              />
+              <FieldLabel htmlFor="notes">{t.notes}</FieldLabel>
+              <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t.notesPlaceholder} rows={2} className="resize-none bg-input text-foreground" />
             </Field>
-
             <Button type="submit" disabled={isSubmitting} className="w-full">
-              {isSubmitting ? (
-                'Enregistrement...'
-              ) : editingShift ? (
-                <>
-                  <Save className="mr-2 h-4 w-4" />
-                  Sauvegarder
-                </>
+              {isSubmitting ? t.savingShift : editingShift ? (
+                <><Save className="mr-2 h-4 w-4" />{t.save}</>
               ) : (
-                <>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Ajouter
-                </>
+                <><Plus className="mr-2 h-4 w-4" />{t.addShift}</>
               )}
             </Button>
           </FieldGroup>

@@ -3,15 +3,18 @@
 import { useState, useMemo } from 'react'
 import useSWR from 'swr'
 import { format, startOfMonth, endOfMonth, subMonths, parseISO, startOfWeek, endOfWeek, eachWeekOfInterval } from 'date-fns'
-import { fr } from 'date-fns/locale'
+import { getDateFnsLocale } from '@/lib/date-fns-locale'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { createClient } from '@/lib/supabase/client'
-import { Shift, calculateWeeklyOvertime, formatHoursMinutes, WEEKLY_LEGAL_HOURS } from '@/lib/timeLogic'
-import { Download, FileText, TrendingUp, Clock, AlertTriangle, Euro } from 'lucide-react'
+import { Shift, calculateWeeklyOvertime, formatHoursMinutes } from '@/lib/timeLogic'
+import { Leave, getExpectedWeeklyHours } from '@/lib/holidays'
+import { Download, FileText, TrendingUp, Clock, AlertTriangle, Euro, CalendarDays, List } from 'lucide-react'
 import { generateCSV, generatePDF } from '@/lib/export'
+import { CalendarView } from './calendar-view'
+import { useLocale } from '@/lib/locale-context'
 
 interface RecapDashboardProps {
   userId: string
@@ -19,18 +22,21 @@ interface RecapDashboardProps {
   hourlyWage: number | null
 }
 
-const periodOptions = [
-  { value: 'current', label: 'Ce mois' },
-  { value: '1', label: 'Mois dernier' },
-  { value: '3', label: '3 derniers mois' },
-  { value: '6', label: '6 derniers mois' },
-  { value: '12', label: '12 derniers mois' },
-]
-
 export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: RecapDashboardProps) {
   const supabase = createClient()
+  const { t, locale } = useLocale()
+  const dfLocale = getDateFnsLocale(locale)
   const [period, setPeriod] = useState('current')
   const [exporting, setExporting] = useState<string | null>(null)
+  const [view, setView] = useState<'list' | 'calendar'>('list')
+
+  const periodOptions = [
+    { value: 'current', label: t.periodCurrent },
+    { value: '1', label: t.period1 },
+    { value: '3', label: t.period3 },
+    { value: '6', label: t.period6 },
+    { value: '12', label: t.period12 },
+  ]
 
   const dateRange = useMemo(() => {
     const now = new Date()
@@ -58,6 +64,20 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
         .lte('start_time', dateRange.end.toISOString())
         .not('end_time', 'is', null)
         .order('start_time', { ascending: true })
+
+      if (error) throw error
+      return data || []
+    }
+  )
+
+  const { data: leaves } = useSWR<Leave[]>(
+    [`leaves-recap`, userId],
+    async () => {
+      const { data, error } = await supabase
+        .from('leaves')
+        .select('*')
+        .eq('user_id', userId)
+        .order('start_date', { ascending: false })
 
       if (error) throw error
       return data || []
@@ -103,7 +123,13 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
       })
 
       if (weekShifts.length > 0) {
-        const weekCalc = calculateWeeklyOvertime(weekShifts, weeklyContractHours)
+        const { expectedHours } = getExpectedWeeklyHours(
+          weekStart,
+          weekEnd,
+          weeklyContractHours,
+          leaves || []
+        )
+        const weekCalc = calculateWeeklyOvertime(weekShifts, expectedHours)
         totalHours += weekCalc.totalWorkedHours
         totalOvertime25 += weekCalc.overtimeTier1Hours
         totalOvertime50 += weekCalc.overtimeTier2Hours
@@ -142,13 +168,13 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
       estimatedEarnings,
       estimatedOvertimeEarnings,
     }
-  }, [shifts, dateRange, weeklyContractHours, hourlyWage])
+  }, [shifts, dateRange, weeklyContractHours, hourlyWage, leaves])
 
   const handleExportCSV = async () => {
     if (!shifts) return
     setExporting('csv')
     try {
-      await generateCSV(shifts, stats, dateRange, weeklyContractHours)
+      await generateCSV(shifts, stats, dateRange, weeklyContractHours, locale)
     } finally {
       setExporting(null)
     }
@@ -158,7 +184,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
     if (!shifts) return
     setExporting('pdf')
     try {
-      await generatePDF(shifts, stats, dateRange, weeklyContractHours, hourlyWage)
+      await generatePDF(shifts, stats, dateRange, weeklyContractHours, hourlyWage, locale)
     } finally {
       setExporting(null)
     }
@@ -179,20 +205,42 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
 
   return (
     <div className="space-y-6">
-      {/* Period selector and export buttons */}
+      {/* Period selector, view toggle, and export buttons */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Select value={period} onValueChange={setPeriod}>
-          <SelectTrigger className="w-full sm:w-48 bg-input border-border">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {periodOptions.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex gap-2">
+          <Select value={period} onValueChange={setPeriod}>
+            <SelectTrigger className="w-full sm:w-44 bg-input border-border">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {periodOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* View toggle */}
+          <div className="flex rounded-lg border border-border overflow-hidden shrink-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setView('list')}
+              className={`rounded-none px-3 h-9 ${view === 'list' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'text-muted-foreground'}`}
+            >
+              <List className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setView('calendar')}
+              className={`rounded-none px-3 h-9 border-l border-border ${view === 'calendar' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'text-muted-foreground'}`}
+            >
+              <CalendarDays className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
 
         <div className="flex gap-2">
           <Button
@@ -203,7 +251,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
             size="sm"
           >
             <Download className="mr-2 h-4 w-4" />
-            {exporting === 'csv' ? 'Export...' : 'CSV'}
+            {exporting === 'csv' ? t.exporting : t.exportCsv}
           </Button>
           <Button
             variant="outline"
@@ -213,7 +261,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
             size="sm"
           >
             <FileText className="mr-2 h-4 w-4" />
-            {exporting === 'pdf' ? 'Export...' : 'PDF'}
+            {exporting === 'pdf' ? t.exporting : t.exportPdf}
           </Button>
         </div>
       </div>
@@ -224,7 +272,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
           <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
             <CardDescription className="flex items-center gap-2 text-xs sm:text-sm">
               <Clock className="h-4 w-4 hidden sm:block" />
-              Heures totales
+              {t.totalHours}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -232,7 +280,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
               {formatHoursMinutes(stats.totalHours)}
             </p>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              {stats.weeklyBreakdown.length} semaine{stats.weeklyBreakdown.length > 1 ? 's' : ''}
+              {t.weeks(stats.weeklyBreakdown.length)}
             </p>
           </CardContent>
         </Card>
@@ -241,7 +289,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
           <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
             <CardDescription className="flex items-center gap-2 text-xs sm:text-sm">
               <TrendingUp className="h-4 w-4 hidden sm:block" />
-              Heures supp.
+              {t.totalOvertime}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -260,7 +308,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
             <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
               <CardDescription className="flex items-center gap-2 text-xs sm:text-sm">
                 <Euro className="h-4 w-4 hidden sm:block" />
-                Gains estimes
+                {t.estimatedEarnings}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -268,7 +316,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
                 {stats.estimatedEarnings.toFixed(0)} EUR
               </p>
               <p className="text-xs sm:text-sm text-muted-foreground">
-                dont {stats.estimatedOvertimeEarnings.toFixed(0)} EUR HS
+                {t.overtimeEurLine(stats.estimatedOvertimeEarnings.toFixed(0))}
               </p>
             </CardContent>
           </Card>
@@ -278,7 +326,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
           <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
             <CardDescription className="flex items-center gap-2 text-xs sm:text-sm">
               <AlertTriangle className="h-4 w-4 hidden sm:block" />
-              Alertes
+              {t.alerts}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -286,25 +334,22 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
               {stats.violations}
             </p>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              semaine{stats.violations !== 1 ? 's' : ''} avec alertes
+              {t.alertsCount(stats.violations)}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Weekly breakdown */}
+      {/* List view: Weekly breakdown */}
+      {view === 'list' && (
       <Card className="border-border bg-card">
         <CardHeader className="p-4 sm:p-6">
-          <CardTitle className="text-foreground text-base sm:text-lg">Detail par semaine</CardTitle>
-          <CardDescription className="text-xs sm:text-sm">
-            Repartition des heures travaillees et supplementaires
-          </CardDescription>
+          <CardTitle className="text-foreground text-base sm:text-lg">{t.weeklyBreakdown}</CardTitle>
+          <CardDescription className="text-xs sm:text-sm">{t.weeklyBreakdownDesc}</CardDescription>
         </CardHeader>
         <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
           {stats.weeklyBreakdown.length === 0 ? (
-            <p className="py-8 text-center text-muted-foreground">
-              Aucune donnee pour cette periode
-            </p>
+            <p className="py-8 text-center text-muted-foreground">{t.noDataPeriod}</p>
           ) : (
             <div className="space-y-2 sm:space-y-3">
               {stats.weeklyBreakdown.map((week, i) => (
@@ -317,10 +362,10 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
                   <div className="flex items-center gap-3 sm:gap-4">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-foreground text-sm sm:text-base truncate">
-                        Sem. {format(week.weekStart, 'd MMM', { locale: fr })}
+                        {t.weekLabel(format(week.weekStart, 'd MMM', { locale: dfLocale }))}
                       </p>
                       <p className="text-xs sm:text-sm text-muted-foreground">
-                        {formatHoursMinutes(week.hours)} travaillees
+                        {t.workedLabel(formatHoursMinutes(week.hours))}
                       </p>
                     </div>
                     {week.hasViolation && (
@@ -331,7 +376,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
                     {(week.overtime25 > 0 || week.overtime50 > 0) ? (
                       <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0">
                         <p className="font-medium text-primary text-sm sm:text-base">
-                          +{formatHoursMinutes(week.overtime25 + week.overtime50)} HS
+                          {t.overtimeLabel(formatHoursMinutes(week.overtime25 + week.overtime50))}
                         </p>
                         <p className="text-[10px] sm:text-xs text-muted-foreground">
                           {week.overtime25 > 0 && `+25%: ${formatHoursMinutes(week.overtime25)}`}
@@ -340,7 +385,7 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
                         </p>
                       </div>
                     ) : (
-                      <p className="text-muted-foreground text-sm">Pas d&apos;HS</p>
+                      <p className="text-muted-foreground text-sm">{t.noOvertime}</p>
                     )}
                   </div>
                 </div>
@@ -349,6 +394,25 @@ export function RecapDashboard({ userId, weeklyContractHours, hourlyWage }: Reca
           )}
         </CardContent>
       </Card>
+      )}
+
+      {/* Calendar view */}
+      {view === 'calendar' && (
+        <div className="space-y-4">
+          {Array.from({ length: Math.max(1, period === 'current' ? 1 : parseInt(period)) }).map((_, idx) => {
+            const monthDate = subMonths(dateRange.end, idx)
+            return (
+              <CalendarView
+                key={idx}
+                shifts={shifts || []}
+                leaves={leaves ?? []}
+                month={startOfMonth(monthDate)}
+                weeklyContractHours={weeklyContractHours}
+              />
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

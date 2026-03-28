@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { format, addDays } from 'date-fns'
+import { useState, useMemo } from 'react'
+import { format } from 'date-fns'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Check, X } from 'lucide-react'
+import { useLocale } from '@/lib/locale-context'
 
 interface LeaveFormProps {
   onSubmit: (data: {
@@ -26,14 +27,20 @@ interface LeaveFormProps {
   onCancel: () => void
 }
 
-const leaveTypes = [
-  { id: 'conge', label: 'Conges payes', description: 'Vacances, jours de repos' },
-  { id: 'maladie', label: 'Arret maladie', description: 'Maladie, accident' },
-  { id: 'rtt', label: 'RTT', description: 'Reduction du temps de travail' },
-  { id: 'autre', label: 'Autre', description: 'Autre type d\'absence' },
-]
-
 export function LeaveForm({ onSubmit, onCancel }: LeaveFormProps) {
+  const { t } = useLocale()
+  const leaveTypes = useMemo(
+    () => [
+      { id: 'conge', label: t.leaveCongeOption, description: t.leaveFormCongeDesc },
+      { id: 'maladie', label: t.leaveMaladieOption, description: t.leaveFormMaladieDesc },
+      { id: 'rtt', label: t.leaveRttOption, description: t.leaveFormRttDesc },
+      { id: 'alternance', label: t.leaveAlternanceOption, description: t.leaveFormAlternanceDesc },
+      { id: 'sans_solde', label: t.leaveSansSoldeOption, description: t.leaveFormSansSoldeDesc },
+      { id: 'autre', label: t.leaveAutreOption, description: t.leaveFormAutreDesc },
+    ],
+    [t]
+  )
+
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [startDate, setStartDate] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'))
@@ -42,20 +49,19 @@ export function LeaveForm({ onSubmit, onCancel }: LeaveFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!startDate || !endDate) return
-    
+
     setIsSubmitting(true)
-    
+
     try {
       await onSubmit({
         start_date: startDate,
         end_date: endDate,
         type,
-        notes
+        notes,
       })
-      
-      // Reset form
+
       setStartDate(format(new Date(), 'yyyy-MM-dd'))
       setEndDate(format(new Date(), 'yyyy-MM-dd'))
       setType('conge')
@@ -65,7 +71,6 @@ export function LeaveForm({ onSubmit, onCancel }: LeaveFormProps) {
     }
   }
 
-  // Auto-adjust end date if start date is after
   const handleStartDateChange = (value: string) => {
     setStartDate(value)
     if (value > endDate) {
@@ -80,7 +85,7 @@ export function LeaveForm({ onSubmit, onCancel }: LeaveFormProps) {
           <FieldGroup className="gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel>Date de debut</FieldLabel>
+                <FieldLabel>{t.leaveStart}</FieldLabel>
                 <Input
                   type="date"
                   value={startDate}
@@ -89,7 +94,7 @@ export function LeaveForm({ onSubmit, onCancel }: LeaveFormProps) {
                 />
               </Field>
               <Field>
-                <FieldLabel>Date de fin</FieldLabel>
+                <FieldLabel>{t.leaveEnd}</FieldLabel>
                 <Input
                   type="date"
                   value={endDate}
@@ -101,7 +106,7 @@ export function LeaveForm({ onSubmit, onCancel }: LeaveFormProps) {
             </div>
 
             <Field>
-              <FieldLabel>Type d&apos;absence</FieldLabel>
+              <FieldLabel>{t.leaveFormTypeLabel}</FieldLabel>
               <Select value={type} onValueChange={setType}>
                 <SelectTrigger>
                   <SelectValue />
@@ -120,28 +125,23 @@ export function LeaveForm({ onSubmit, onCancel }: LeaveFormProps) {
             </Field>
 
             <Field>
-              <FieldLabel>Notes (optionnel)</FieldLabel>
+              <FieldLabel>{t.leaveNotes}</FieldLabel>
               <Textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Details supplementaires..."
+                placeholder={t.leaveNotesPlaceholder}
                 rows={2}
               />
             </Field>
 
             <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onCancel}
-                disabled={isSubmitting}
-              >
+              <Button type="button" variant="ghost" onClick={onCancel} disabled={isSubmitting}>
                 <X className="mr-2 h-4 w-4" />
-                Annuler
+                {t.cancel}
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 <Check className="mr-2 h-4 w-4" />
-                {isSubmitting ? 'Enregistrement...' : 'Enregistrer'}
+                {isSubmitting ? t.saving : t.save}
               </Button>
             </div>
           </FieldGroup>

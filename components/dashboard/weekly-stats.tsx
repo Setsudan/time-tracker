@@ -7,7 +7,8 @@ import { Clock, TrendingUp, AlertTriangle, Euro, CalendarOff } from 'lucide-reac
 import { WeeklyCalculation, formatHoursMinutes, calculateOvertimeEarnings } from '@/lib/timeLogic'
 import { NonWorkingDay } from '@/lib/holidays'
 import { format } from 'date-fns'
-import { fr } from 'date-fns/locale'
+import { useLocale } from '@/lib/locale-context'
+import { getDateFnsLocale } from '@/lib/date-fns-locale'
 
 interface ExpectedHoursData {
   expectedHours: number
@@ -24,6 +25,8 @@ interface WeeklyStatsProps {
 }
 
 export function WeeklyStats({ calculation, hourlyWage, expectedHoursData, fullContractHours }: WeeklyStatsProps) {
+  const { t, locale } = useLocale()
+  const dfLocale = getDateFnsLocale(locale)
   const progressPercent = Math.min(
     100,
     (calculation.totalWorkedHours / calculation.contractHours) * 100
@@ -47,17 +50,17 @@ export function WeeklyStats({ calculation, hourlyWage, expectedHoursData, fullCo
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-medium text-foreground text-sm sm:text-base">
-                {expectedHoursData.nonWorkingDays.length} jour{expectedHoursData.nonWorkingDays.length > 1 ? 's' : ''} non travaille{expectedHoursData.nonWorkingDays.length > 1 ? 's' : ''} cette semaine
+                {t.nonWorkingDays(expectedHoursData.nonWorkingDays.length)}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5 sm:gap-2">
                 {expectedHoursData.nonWorkingDays.map((day, i) => (
                   <Badge key={i} variant="secondary" className="bg-primary/10 text-primary text-xs">
-                    {format(day.date, 'EEE d', { locale: fr })} - {day.reason}
+                    {format(day.date, 'EEE d', { locale: dfLocale })} - {day.reason}
                   </Badge>
                 ))}
               </div>
               <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
-                Objectif ajuste: {expectedHoursData.expectedHours.toFixed(1)}h (au lieu de {fullContractHours}h)
+                {t.adjustedGoal(parseFloat(expectedHoursData.expectedHours.toFixed(1)), fullContractHours ?? 35)}
               </p>
             </div>
           </CardContent>
@@ -68,7 +71,7 @@ export function WeeklyStats({ calculation, hourlyWage, expectedHoursData, fullCo
       <Card className="border-border bg-card">
         <CardHeader className="flex flex-row items-center justify-between p-4 pb-2 sm:p-6 sm:pb-2">
           <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
-            Heures cette semaine
+            {t.weekHours}
           </CardTitle>
           <Clock className="h-4 w-4 text-muted-foreground hidden sm:block" />
         </CardHeader>
@@ -78,7 +81,7 @@ export function WeeklyStats({ calculation, hourlyWage, expectedHoursData, fullCo
           </div>
           <Progress value={progressPercent} className="mt-2 sm:mt-3 h-1.5 sm:h-2" />
           <p className="mt-1.5 sm:mt-2 text-[10px] sm:text-xs text-muted-foreground">
-            sur {calculation.contractHours}h
+            {t.on} {calculation.contractHours}h
           </p>
         </CardContent>
       </Card>
@@ -86,7 +89,7 @@ export function WeeklyStats({ calculation, hourlyWage, expectedHoursData, fullCo
       <Card className="border-border bg-card">
         <CardHeader className="flex flex-row items-center justify-between p-4 pb-2 sm:p-6 sm:pb-2">
           <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
-            Heures supp.
+            {t.overtime}
           </CardTitle>
           <TrendingUp className="h-4 w-4 text-muted-foreground hidden sm:block" />
         </CardHeader>
@@ -112,7 +115,7 @@ export function WeeklyStats({ calculation, hourlyWage, expectedHoursData, fullCo
         <Card className="border-border bg-card">
           <CardHeader className="flex flex-row items-center justify-between p-4 pb-2 sm:p-6 sm:pb-2">
             <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
-              Gains supp.
+              {t.bonusEarnings}
             </CardTitle>
             <Euro className="h-4 w-4 text-muted-foreground hidden sm:block" />
           </CardHeader>
@@ -131,7 +134,7 @@ export function WeeklyStats({ calculation, hourlyWage, expectedHoursData, fullCo
       <Card className={`border-border bg-card ${hasWarnings ? 'border-warning/50' : ''}`}>
         <CardHeader className="flex flex-row items-center justify-between p-4 pb-2 sm:p-6 sm:pb-2">
           <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
-            Alertes
+            {t.alerts}
           </CardTitle>
           <AlertTriangle className={`h-4 w-4 hidden sm:block ${hasWarnings ? 'text-warning' : 'text-muted-foreground'}`} />
         </CardHeader>
@@ -140,20 +143,20 @@ export function WeeklyStats({ calculation, hourlyWage, expectedHoursData, fullCo
             <div className="flex flex-col gap-1.5 sm:gap-2">
               {calculation.flags.exceedsMaxDailyHours && (
                 <Badge variant="outline" className="border-warning text-warning text-[10px] sm:text-xs w-fit">
-                  {calculation.flags.shiftsExceedingMax.length} shift(s) {'>'}10h
+                  {t.shiftsOver10h(calculation.flags.shiftsExceedingMax.length)}
                 </Badge>
               )}
               {calculation.flags.insufficientRest && (
                 <Badge variant="outline" className="border-warning text-warning text-[10px] sm:text-xs w-fit">
-                  Repos {'<'}11h
+                  {t.restUnder11h}
                 </Badge>
               )}
             </div>
           ) : (
-            <div className="text-xl sm:text-2xl font-bold text-success">Aucune</div>
+            <div className="text-xl sm:text-2xl font-bold text-success">{t.noAlerts}</div>
           )}
           <p className="mt-1.5 sm:mt-2 text-[10px] sm:text-xs text-muted-foreground">
-            Droit du travail
+            {t.laborLaw}
           </p>
         </CardContent>
       </Card>

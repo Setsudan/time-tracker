@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { AppShell } from '@/components/app-shell'
 import { RecapDashboard } from '@/components/recap/recap-dashboard'
+import { LocalizedPageTitle } from '@/components/localized-page-title'
 
 export default async function RecapPage() {
   const supabase = await createClient()
@@ -22,7 +23,7 @@ export default async function RecapPage() {
 
   return (
     <AppShell displayName={profile?.display_name} theme={profile?.theme} background={profile?.background}>
-      <h1 className="mb-8 text-3xl font-bold text-foreground">Recapitulatif</h1>
+      <LocalizedPageTitle titleKey="recapTitle" />
       <RecapDashboard 
         userId={user.id} 
         weeklyContractHours={profile?.weekly_contract_hours || 35}

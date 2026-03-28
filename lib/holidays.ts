@@ -13,7 +13,7 @@ export interface Leave {
   user_id: string
   start_date: string
   end_date: string
-  type: 'conge' | 'maladie' | 'rtt' | 'autre'
+  type: 'conge' | 'maladie' | 'rtt' | 'autre' | 'alternance' | 'sans_solde'
   notes: string | null
   created_at: string
 }
@@ -73,19 +73,14 @@ export function getFrenchHolidays(year: number): { date: Date; name: string }[] 
 }
 
 /**
- * Check if a date is a French public holiday
+ * Check if a date is a French public holiday — returns holiday name or null
  */
-export function isFrenchHoliday(date: Date): { isHoliday: boolean; name?: string } {
+export function isFrenchHoliday(date: Date): string | null {
   const year = getYear(date)
   const holidays = getFrenchHolidays(year)
   const dateStr = format(date, 'yyyy-MM-dd')
-  
   const holiday = holidays.find(h => format(h.date, 'yyyy-MM-dd') === dateStr)
-  
-  return {
-    isHoliday: !!holiday,
-    name: holiday?.name
-  }
+  return holiday?.name ?? null
 }
 
 /**
@@ -121,9 +116,9 @@ export function isNonWorkingDay(
   }
   
   // Check French holidays
-  const holiday = isFrenchHoliday(date)
-  if (holiday.isHoliday) {
-    return { isNonWorking: true, reason: holiday.name, type: 'holiday' }
+  const holidayName = isFrenchHoliday(date)
+  if (holidayName) {
+    return { isNonWorking: true, reason: holidayName, type: 'holiday' }
   }
   
   // Check leaves
@@ -133,7 +128,9 @@ export function isNonWorkingDay(
       conge: 'Conges',
       maladie: 'Arret maladie',
       rtt: 'RTT',
-      autre: 'Absence'
+      autre: 'Absence',
+      alternance: 'Alternance',
+      sans_solde: 'Conge sans solde',
     }
     return { 
       isNonWorking: true, 
@@ -225,7 +222,9 @@ export function getLeaveTypeLabel(type: string): string {
     conge: 'Conges payes',
     maladie: 'Arret maladie',
     rtt: 'RTT',
-    autre: 'Autre absence'
+    autre: 'Autre absence',
+    alternance: 'Alternance / apprentissage',
+    sans_solde: 'Conge sans solde',
   }
   return labels[type] || type
 }
@@ -238,7 +237,9 @@ export function getLeaveTypeColor(type: string): string {
     conge: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
     maladie: 'bg-red-500/20 text-red-400 border-red-500/30',
     rtt: 'bg-green-500/20 text-green-400 border-green-500/30',
-    autre: 'bg-gray-500/20 text-gray-400 border-gray-500/30'
+    autre: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
+    alternance: 'bg-violet-500/20 text-violet-400 border-violet-500/30',
+    sans_solde: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
   }
   return colors[type] || colors.autre
 }

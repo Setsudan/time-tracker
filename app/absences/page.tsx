@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { AppShell } from '@/components/app-shell'
 import { LeavesDashboard } from '@/components/leaves/leaves-dashboard'
+import { LocalizedPageTitle } from '@/components/localized-page-title'
 
 export default async function AbsencesPage() {
   const supabase = await createClient()
@@ -22,7 +23,7 @@ export default async function AbsencesPage() {
 
   return (
     <AppShell displayName={profile?.display_name} theme={profile?.theme} background={profile?.background}>
-      <h1 className="mb-8 text-3xl font-bold text-foreground">Absences</h1>
+      <LocalizedPageTitle titleKey="leavesTitle" />
       <LeavesDashboard userId={user.id} />
     </AppShell>
   )
